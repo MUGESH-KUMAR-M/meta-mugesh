@@ -65,6 +65,15 @@ CONF
 
 bitbake-layers show-layers | grep -q "$LAYER" || bitbake-layers add-layer "$LAYER"
 
+# Download every source first, retrying the whole step: wget does not retry
+# DNS failures, so a short network drop would otherwise stop a long build.
+for attempt in 1 2 3 4 5; do
+    bitbake --runall=fetch mugesh-image-minimal && break
+    [ "$attempt" = 5 ] && { echo "fetch failed 5 times" >&2; exit 1; }
+    echo "fetch attempt $attempt failed, retrying in 60 s" >&2
+    sleep 60
+done
+
 bitbake mugesh-image-minimal
 
 if [ "$RUN_TESTS" = 1 ]; then
