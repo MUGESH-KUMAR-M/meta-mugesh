@@ -83,5 +83,9 @@ class EdgemonTest(OERuntimeTestCase):
     def test_ptest(self):
         status, output = self.target.run('ptest-runner edgemon', timeout=300)
         self.assertEqual(status, 0, msg=output)
-        self.assertNotIn('FAIL:', output, msg=output)
-        self.assertRegex(output, r'PASS: sample_normal\b')
+        # A failing check prints "FAIL: <name>" at the start of a line. Do not
+        # match anywhere: ptest-runner's own summary is "TOTAL: 1 FAIL: 0".
+        self.assertNotRegex(output, r'(?m)^FAIL: ', msg=output)
+        self.assertRegex(output, r'(?m)^TOTAL: \d+ FAIL: 0$', msg=output)
+        self.assertRegex(output, r'(?m)^PASS: sample_normal$', msg=output)
+        self.assertRegex(output, r'(?m)^PASS: sigterm_stops$', msg=output)
