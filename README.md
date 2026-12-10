@@ -11,6 +11,42 @@ A Yocto Project layer that builds a small **systemd-based Embedded Linux image f
 | Init system | systemd |
 | Build host | Ubuntu 24.04, x86_64 |
 
+## Results
+
+From a full build and test run on 10 December 2026 (Poky 5.0.22, kernel 6.6.162, layer commit `d8527bf`):
+
+| Check | Result |
+|---|---|
+| `bitbake mugesh-image-minimal` | 5,464 tasks, all succeeded; edgemon passes Yocto package QA |
+| `bitbake -c testimage` (QEMU, cortex-a57, 4 CPUs, 256 MB) | **10 / 10 passed** |
+| ptest on the ARM64 target | 59 passed, 0 failed, 1 skipped (notify protocol check needs python3, not in the image) |
+| `systemd-analyze security edgemon` on the target | **0.2 SAFE** |
+| `yocto-check-layer` | PASS (8 checks) |
+| lintian on the `.deb` | no errors or warnings |
+| Root filesystem | 25 MB compressed (`.tar.bz2`) |
+
+edgemon on the booted image, from the journal:
+
+```
+edgemon 1.0.0 started on Linux 6.6.162-yocto-standard (aarch64), interval 10s, watchdog on
+cpu=1.0% mem=66MiB/227MiB (29.3%) load=0.54,0.13,0.04 uptime=30s
+```
+
+testimage results:
+
+```
+ping.PingTest.test_ping                          PASSED
+ssh.SSHTest.test_ssh                             PASSED
+edgemon.EdgemonTest.test_arch_is_aarch64         PASSED
+edgemon.EdgemonTest.test_service_active          PASSED
+edgemon.EdgemonTest.test_status_line             PASSED
+edgemon.EdgemonTest.test_journal_output          PASSED
+edgemon.EdgemonTest.test_runs_sandboxed          PASSED
+edgemon.EdgemonTest.test_security_exposure       PASSED
+edgemon.EdgemonTest.test_restart_on_crash        PASSED
+edgemon.EdgemonTest.test_ptest                   PASSED
+```
+
 ## Repository layout
 
 ```
