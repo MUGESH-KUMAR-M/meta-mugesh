@@ -61,6 +61,8 @@ static int stdout_is_journal(void)
     return (unsigned long long)st.st_dev == dev && (unsigned long long)st.st_ino == ino;
 }
 
+static void emit(int level, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+
 static void emit(int level, const char *fmt, ...)
 {
     va_list ap;

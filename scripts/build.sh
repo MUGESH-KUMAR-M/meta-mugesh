@@ -69,7 +69,7 @@ bitbake mugesh-image-minimal
 
 if [ "$RUN_TESTS" = 1 ]; then
     bitbake -c testimage mugesh-image-minimal
-    echo "Test results: $(ls -d "$TOP"/build/tmp/log/oeqa/* 2>/dev/null | tail -1)"
+    echo "Test results: $(find "$TOP/build/tmp/log/oeqa" -mindepth 1 -maxdepth 1 2>/dev/null | sort | tail -1)"
 fi
 
 echo
