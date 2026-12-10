@@ -38,7 +38,11 @@ jobs:
                    --inline-suppr --std=c11 -Isrc src tests/test_procstat.c
           shellcheck tests/run-tests.sh ../scripts/build.sh ../recipes-apps/edgemon/files/run-ptest
       - name: Verify systemd unit
-        run: systemd-analyze verify --man=no ./edgemon.service 2>&1 | grep -v "edgemon: No such\|is not executable" | tee /tmp/verify.txt; ! grep -q edgemon.service /tmp/verify.txt
+        run: |
+          # the binary is not installed here, so ignore only the "not executable" notice
+          systemd-analyze verify --man=no ./edgemon.service 2>&1 \
+            | grep -v "edgemon: No such\|is not executable" | tee /tmp/verify.txt
+          ! grep -q edgemon.service /tmp/verify.txt
 
   cross-arm64:
     name: edgemon (aarch64 cross-compile, QEMU user)
