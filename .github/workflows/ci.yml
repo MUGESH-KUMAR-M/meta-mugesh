@@ -21,9 +21,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install tools
-        run: sudo apt-get update && sudo apt-get install -y clang cppcheck shellcheck
+        run: sudo apt-get update && sudo apt-get install -y clang cppcheck shellcheck libgtk-3-dev
       - name: Build (warnings are errors)
         run: make CC=${{ matrix.cc }} CFLAGS="-O2 -g -Werror"
+      - name: Build the GTK desktop app (warnings are errors)
+        run: |
+          make gui CC=${{ matrix.cc }} CFLAGS="-O2 -g -Werror"
+          ./edgemon-gui -V
       - name: Test
         run: make check
       - name: Test with AddressSanitizer + UBSan
@@ -35,7 +39,7 @@ jobs:
         if: matrix.cc == 'gcc'
         run: |
           cppcheck --error-exitcode=1 --enable=warning,performance,portability \
-                   --inline-suppr --std=c11 -Isrc src tests/test_procstat.c
+                   --inline-suppr --std=c11 -Isrc -i src/gui.c src tests/test_procstat.c
           shellcheck tests/run-tests.sh ../scripts/build.sh ../recipes-apps/edgemon/files/run-ptest
       - name: Verify systemd unit
         run: |

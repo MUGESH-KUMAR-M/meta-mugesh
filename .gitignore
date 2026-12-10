@@ -12,3 +12,6 @@
 /*.deb
 /*.buildinfo
 /*.changes
+
+# Python bytecode (oeqa test cases)
+__pycache__/

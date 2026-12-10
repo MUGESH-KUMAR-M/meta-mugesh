@@ -14,6 +14,7 @@ MANDIR    ?= $(PREFIX)/share/man
 UNITDIR   ?= $(PREFIX)/lib/systemd/system
 TESTDIR   ?= $(PREFIX)/lib/edgemon/ptest
 INSTALL   ?= install
+PKG_CONFIG ?= pkg-config
 
 override CPPFLAGS += -DEDGEMON_VERSION=\"$(VERSION)\" -Isrc
 override CFLAGS   += -std=c11 -Wall -Wextra -Wformat=2 -Wshadow -Wpointer-arith \
@@ -23,6 +24,13 @@ SRCS      := src/edgemon.c src/procstat.c src/notify.c
 HDRS      := src/procstat.h src/notify.h
 
 all: edgemon tests/test_procstat
+
+# Desktop app (GTK 3). Not part of "all": the daemon has no GUI dependencies.
+gui: edgemon-gui
+
+edgemon-gui: src/gui.c src/procstat.c src/procstat.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $$($(PKG_CONFIG) --cflags gtk+-3.0) $(LDFLAGS) -o $@ \
+		src/gui.c src/procstat.c $$($(PKG_CONFIG) --libs gtk+-3.0) -lm
 
 edgemon: $(SRCS) $(HDRS)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(SRCS)
@@ -43,6 +51,11 @@ install-unit:
 	$(INSTALL) -d $(DESTDIR)$(UNITDIR)
 	$(INSTALL) -m 0644 edgemon.service $(DESTDIR)$(UNITDIR)/edgemon.service
 
+install-gui: edgemon-gui
+	$(INSTALL) -d $(DESTDIR)$(BINDIR) $(DESTDIR)$(UNITDIR)
+	$(INSTALL) -m 0755 edgemon-gui $(DESTDIR)$(BINDIR)/edgemon-gui
+	$(INSTALL) -m 0644 edgemon-gui.service $(DESTDIR)$(UNITDIR)/edgemon-gui.service
+
 # Test suite for on-target runs (Yocto ptest).
 install-tests: tests/test_procstat
 	$(INSTALL) -d $(DESTDIR)$(TESTDIR)/tests
@@ -50,6 +63,6 @@ install-tests: tests/test_procstat
 	cp -R tests/fixtures $(DESTDIR)$(TESTDIR)/tests/
 
 clean:
-	rm -f edgemon tests/test_procstat
+	rm -f edgemon edgemon-gui tests/test_procstat
 
-.PHONY: all check test install install-unit install-tests clean
+.PHONY: all gui check test install install-unit install-gui install-tests clean

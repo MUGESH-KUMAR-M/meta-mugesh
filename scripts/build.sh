@@ -1,19 +1,23 @@
 #!/usr/bin/env bash
-# Build mugesh-image-minimal for qemuarm64 with Poky (scarthgap) and,
-# with --test, boot it in QEMU and run the automated runtime tests.
+# Build a qemuarm64 image with Poky (scarthgap) and, with --test, boot it in
+# QEMU and run the automated runtime tests.
 #
-#   scripts/build.sh            build the image
-#   scripts/build.sh --test     build, then run testimage (ping, ssh, edgemon)
+#   scripts/build.sh                 headless image  (mugesh-image-minimal)
+#   scripts/build.sh --gui           Weston desktop  (mugesh-image-gui)
+#   scripts/build.sh [--gui] --test  ...then run testimage on it
 #
 # Layout:  <top>/poky  <top>/meta-mugesh  ->  build directory <top>/build
 set -euo pipefail
 
 RUN_TESTS=0
-case "${1:-}" in
-    --test) RUN_TESTS=1 ;;
-    "") ;;
-    *) echo "usage: $0 [--test]" >&2; exit 1 ;;
-esac
+IMAGE=mugesh-image-minimal
+for arg in "$@"; do
+    case "$arg" in
+        --test) RUN_TESTS=1 ;;
+        --gui) IMAGE=mugesh-image-gui ;;
+        *) echo "usage: $0 [--gui] [--test]" >&2; exit 1 ;;
+    esac
+done
 
 LAYER="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TOP="$(dirname "$LAYER")"
@@ -61,6 +65,7 @@ cat >> conf/auto.conf <<CONF
 IMAGE_CLASSES += "testimage"
 TEST_RUNQEMUPARAMS = "slirp"
 TEST_SUITES = "ping ssh edgemon"
+TEST_SUITES:pn-mugesh-image-gui = "ping ssh edgemon edgemon_gui"
 CONF
 
 bitbake-layers show-layers | grep -q "$LAYER" || bitbake-layers add-layer "$LAYER"
@@ -68,18 +73,22 @@ bitbake-layers show-layers | grep -q "$LAYER" || bitbake-layers add-layer "$LAYE
 # Download every source first, retrying the whole step: wget does not retry
 # DNS failures, so a short network drop would otherwise stop a long build.
 for attempt in 1 2 3 4 5; do
-    bitbake --runall=fetch mugesh-image-minimal && break
+    bitbake --runall=fetch "$IMAGE" && break
     [ "$attempt" = 5 ] && { echo "fetch failed 5 times" >&2; exit 1; }
     echo "fetch attempt $attempt failed, retrying in 60 s" >&2
     sleep 60
 done
 
-bitbake mugesh-image-minimal
+bitbake "$IMAGE"
 
 if [ "$RUN_TESTS" = 1 ]; then
-    bitbake -c testimage mugesh-image-minimal
+    bitbake -c testimage "$IMAGE"
     echo "Test results: $(find "$TOP/build/tmp/log/oeqa" -mindepth 1 -maxdepth 1 2>/dev/null | sort | tail -1)"
 fi
 
 echo
-echo "Boot it with:  source poky/oe-init-build-env build && runqemu qemuarm64 nographic slirp"
+if [ "$IMAGE" = mugesh-image-gui ]; then
+    echo "Boot it with:  source poky/oe-init-build-env build && runqemu qemuarm64 $IMAGE slirp sdl"
+else
+    echo "Boot it with:  source poky/oe-init-build-env build && runqemu qemuarm64 $IMAGE nographic slirp"
+fi

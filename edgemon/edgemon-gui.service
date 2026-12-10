@@ -1,0 +1,44 @@
+[Unit]
+Description=edgemon desktop app on the Weston session
+Documentation=man:edgemon(1)
+# Weston is Type=notify, so its Wayland socket is ready once it has started
+Requires=weston.service
+After=weston.service
+
+[Service]
+ExecStart=/usr/bin/edgemon-gui
+Restart=on-failure
+RestartSec=3
+
+# Wayland client: Weston's socket is /run/wayland-0, owned by group "wayland"
+Environment=WAYLAND_DISPLAY=/run/wayland-0 GDK_BACKEND=wayland
+Environment=XDG_RUNTIME_DIR=%t/edgemon-gui HOME=%t/edgemon-gui
+RuntimeDirectory=edgemon-gui
+SupplementaryGroups=wayland
+
+# Sandboxing: reads /proc, draws through the Wayland socket, nothing else
+DynamicUser=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectHostname=yes
+ProtectClock=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077
+
+[Install]
+WantedBy=graphical.target
