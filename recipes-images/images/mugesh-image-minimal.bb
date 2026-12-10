@@ -1,6 +1,15 @@
-SUMMARY = "core-image-minimal plus the sysmon daemon"
-DESCRIPTION = "Small systemd-based image for qemuarm64 that ships the sysmon service from meta-mugesh."
+SUMMARY = "Minimal systemd image for qemuarm64 with the edgemon service"
+DESCRIPTION = "core-image-minimal plus edgemon, its on-target test suite (ptest) and \
+an SSH server so the image can be tested automatically with testimage."
+LICENSE = "MIT"
 
 require recipes-core/images/core-image-minimal.bb
 
-IMAGE_INSTALL:append = " sysmon"
+IMAGE_FEATURES += "ssh-server-dropbear"
+
+IMAGE_INSTALL:append = " \
+    edgemon \
+    edgemon-ptest \
+    ptest-runner \
+    systemd-analyze \
+"

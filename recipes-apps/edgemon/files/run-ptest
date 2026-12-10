@@ -1,0 +1,3 @@
+#!/bin/sh
+# Yocto ptest entry point: runs the edgemon suite against the installed binary.
+cd "$(dirname "$0")/tests" && EDGEMON=/usr/bin/edgemon exec ./run-tests.sh

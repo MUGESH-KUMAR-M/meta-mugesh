@@ -1,0 +1,89 @@
+.TH EDGEMON 1 "December 2026" "edgemon 1.0.0" "User Commands"
+.SH NAME
+edgemon \- lightweight system health monitor for embedded Linux
+.SH SYNOPSIS
+.B edgemon
+[\fB\-i\fR \fISEC\fR] [\fB\-n\fR \fIN\fR | \fB\-1\fR] [\fB\-c\fR \fIPCT\fR] [\fB\-m\fR \fIPCT\fR] [\fB\-P\fR \fIDIR\fR]
+.br
+.B edgemon
+.BR \-V " | " \-h
+.SH DESCRIPTION
+.B edgemon
+samples CPU usage, memory usage, load average and uptime from
+.I /proc
+and prints one line per sample:
+.PP
+.RS
+cpu=3.2% mem=41MiB/1987MiB (2.1%) load=0.00,0.01,0.00 uptime=93s
+.RE
+.PP
+A sample at or above a threshold is printed as a warning and tagged
+.BR "[cpu high]" ", " "[mem high]" " or " "[cpu+mem high]" .
+.PP
+When started by systemd with
+.BR Type=notify ,
+edgemon reports readiness and the latest sample through the notification
+protocol (see
+.BR sd_notify (3)),
+pings the service watchdog when
+.B WatchdogSec=
+is set, and tags its output with journald priorities (info, warning, error).
+.SH OPTIONS
+.TP
+.BI \-i " SEC"
+Sample interval in seconds, 1 to 3600. Default: 10.
+.TP
+.BI \-n " N"
+Take
+.I N
+samples, then exit. Default: run until stopped.
+.TP
+.B \-1
+Same as
+.BR "\-n 1" .
+.TP
+.BI \-c " PCT"
+Warn when CPU usage is at least
+.I PCT
+percent. Default: 90.
+.TP
+.BI \-m " PCT"
+Warn when memory usage is at least
+.I PCT
+percent. Default: 90.
+.TP
+.BI \-P " DIR"
+Read the proc files from
+.I DIR
+instead of
+.IR /proc .
+Used by the test suite.
+.TP
+.B \-V
+Print the version and exit.
+.TP
+.B \-h
+Print a short help and exit.
+.SH EXIT STATUS
+.TP
+.B 0
+Success, including a clean stop on SIGTERM or SIGINT.
+.TP
+.B 1
+Invalid command line.
+.TP
+.B 2
+The proc files could not be read or parsed.
+.SH FILES
+.IR /proc/stat ", " /proc/meminfo ", " /proc/loadavg ", " /proc/uptime
+.SH EXAMPLES
+.TP
+.B edgemon \-1
+Print one sample and exit.
+.TP
+.B journalctl \-u edgemon \-p warning
+Show only the warnings of the edgemon service.
+.SH SEE ALSO
+.BR proc (5),
+.BR systemd.service (5),
+.BR sd_notify (3)

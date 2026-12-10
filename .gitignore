@@ -1,2 +1,14 @@
-sysmon
+# build outputs of the edgemon source tree
+/edgemon/edgemon
+/edgemon/tests/test_procstat
 *.o
+# Debian build artefacts
+/edgemon/debian/.debhelper/
+/edgemon/debian/edgemon/
+/edgemon/debian/debhelper-build-stamp
+/edgemon/debian/files
+/edgemon/debian/*.substvars
+/edgemon/debian/*.log
+/*.deb
+/*.buildinfo
+/*.changes

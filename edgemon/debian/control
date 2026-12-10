@@ -1,0 +1,23 @@
+Source: edgemon
+Section: admin
+Priority: optional
+Maintainer: Mugesh Kumar M <mugeshkumar971@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               python3 <!nocheck>,
+Standards-Version: 4.6.2
+Homepage: https://github.com/MUGESH-KUMAR-M/meta-mugesh
+Vcs-Browser: https://github.com/MUGESH-KUMAR-M/meta-mugesh
+Vcs-Git: https://github.com/MUGESH-KUMAR-M/meta-mugesh.git
+Rules-Requires-Root: no
+
+Package: edgemon
+Architecture: any
+Depends: ${misc:Depends},
+         ${shlibs:Depends},
+Description: lightweight system health monitor for embedded Linux
+ edgemon samples CPU usage, memory usage, load average and uptime from
+ /proc at a fixed interval and logs one line per sample, with warnings
+ when CPU or memory usage crosses a threshold.
+ .
+ It runs as a sandboxed systemd service (Type=notify with watchdog) and
+ has no dependencies beyond the C library, so it suits small devices.

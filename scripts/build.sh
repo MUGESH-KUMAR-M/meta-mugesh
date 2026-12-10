@@ -1,39 +1,64 @@
 #!/usr/bin/env bash
-# Build mugesh-image-minimal for qemuarm64 with Poky (scarthgap).
-# Layout expected:  <top>/poky  <top>/meta-mugesh  ->  build goes to <top>/build
+# Build mugesh-image-minimal for qemuarm64 with Poky (scarthgap) and,
+# with --test, boot it in QEMU and run the automated runtime tests.
+#
+#   scripts/build.sh            build the image
+#   scripts/build.sh --test     build, then run testimage (ping, ssh, edgemon)
+#
+# Layout:  <top>/poky  <top>/meta-mugesh  ->  build directory <top>/build
 set -euo pipefail
 
-TOP="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+RUN_TESTS=0
+case "${1:-}" in
+    --test) RUN_TESTS=1 ;;
+    "") ;;
+    *) echo "usage: $0 [--test]" >&2; exit 1 ;;
+esac
+
+LAYER="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TOP="$(dirname "$LAYER")"
 POKY="$TOP/poky"
-LAYER="$TOP/meta-mugesh"
-THREADS="${THREADS:-6}"   # BitBake tasks in parallel (keep RAM use sane on 16 GB)
+THREADS="${THREADS:-6}"   # BitBake tasks in parallel (keeps RAM use sane on 16 GB)
 JOBS="${JOBS:-8}"         # make -j inside each task
 
 [ -d "$POKY" ] || git clone --depth 1 -b scarthgap https://git.yoctoproject.org/poky "$POKY"
 
 cd "$TOP"
-# oe-init-build-env reads unset variables, so relax -u while sourcing it
-set +u
+set +u   # oe-init-build-env reads unset variables
 # shellcheck disable=SC1091
 source "$POKY/oe-init-build-env" build >/dev/null
 set -u
 
-CONF=conf/local.conf
-if ! grep -q "meta-mugesh settings" "$CONF"; then
-    cat >> "$CONF" <<CONF
-
-# ---- meta-mugesh settings ----
+# All of this layer's settings live in conf/auto.conf (read by bitbake.conf),
+# rewritten on every run, so local.conf stays the stock template.
+cat > conf/auto.conf <<CONF
 MACHINE = "qemuarm64"
 INIT_MANAGER = "systemd"
 BB_NUMBER_THREADS = "$THREADS"
 PARALLEL_MAKE = "-j $JOBS"
-# delete each recipe's work dir after it is built: saves tens of GB
+# delete each recipe's work dir once it is built: saves tens of GB
 INHERIT += "rm_work"
-CONF
-fi
 
-bitbake-layers show-layers | grep -q meta-mugesh || bitbake-layers add-layer "$LAYER"
+# speed-up: reuse prebuilt artefacts from the Yocto Project sstate mirror
+BB_SIGNATURE_HANDLER = "OEEquivHash"
+BB_HASHSERVE = "auto"
+BB_HASHSERVE_UPSTREAM = "wss://hashserv.yoctoproject.org/ws"
+SSTATE_MIRRORS ?= "file://.* https://cdn.jsdelivr.net/yocto/sstate/all/PATH;downloadfilename=PATH"
+
+# runtime tests: boot in QEMU with user-mode networking (no root/tap needed)
+IMAGE_CLASSES += "testimage"
+TEST_RUNQEMUPARAMS = "slirp"
+TEST_SUITES = "ping ssh edgemon"
+CONF
+
+bitbake-layers show-layers | grep -q "$LAYER" || bitbake-layers add-layer "$LAYER"
 
 bitbake mugesh-image-minimal
+
+if [ "$RUN_TESTS" = 1 ]; then
+    bitbake -c testimage mugesh-image-minimal
+    echo "Test results: $(ls -d "$TOP"/build/tmp/log/oeqa/* 2>/dev/null | tail -1)"
+fi
+
 echo
-echo "Done. Boot it with:  source poky/oe-init-build-env build && runqemu qemuarm64 nographic slirp"
+echo "Boot it with:  source poky/oe-init-build-env build && runqemu qemuarm64 nographic slirp"
