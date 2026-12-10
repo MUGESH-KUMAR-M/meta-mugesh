@@ -1,0 +1,108 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  edgemon:
+    name: edgemon (${{ matrix.cc }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    defaults:
+      run:
+        working-directory: edgemon
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y clang cppcheck shellcheck
+      - name: Build (warnings are errors)
+        run: make CC=${{ matrix.cc }} CFLAGS="-O2 -g -Werror"
+      - name: Test
+        run: make check
+      - name: Test with AddressSanitizer + UBSan
+        run: |
+          make clean
+          SAN="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
+          make check CC=${{ matrix.cc }} CFLAGS="-O1 -g $SAN" LDFLAGS="$SAN"
+      - name: Static analysis
+        if: matrix.cc == 'gcc'
+        run: |
+          cppcheck --error-exitcode=1 --enable=warning,performance,portability \
+                   --inline-suppr --std=c11 -Isrc src tests/test_procstat.c
+          shellcheck tests/run-tests.sh ../scripts/build.sh ../recipes-apps/edgemon/files/run-ptest
+      - name: Verify systemd unit
+        run: systemd-analyze verify --man=no ./edgemon.service 2>&1 | grep -v "edgemon: No such\|is not executable" | tee /tmp/verify.txt; ! grep -q edgemon.service /tmp/verify.txt
+
+  cross-arm64:
+    name: edgemon (aarch64 cross-compile, QEMU user)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: edgemon
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cross toolchain and QEMU
+        run: sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu qemu-user-static binfmt-support
+      - name: Cross-compile (static)
+        run: |
+          make CC=aarch64-linux-gnu-gcc CFLAGS="-O2 -g -Werror" LDFLAGS="-static"
+          file edgemon | tee /dev/stderr | grep -q "ARM aarch64"
+      - name: Run the test suite on emulated aarch64
+        run: make check CC=aarch64-linux-gnu-gcc LDFLAGS="-static"
+
+  debian:
+    name: Debian package
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install packaging tools
+        run: sudo apt-get update && sudo apt-get install -y build-essential debhelper devscripts lintian python3
+      - name: Build .deb (runs the test suite via dh_auto_test)
+        working-directory: edgemon
+        run: dpkg-buildpackage -us -uc -b
+      - name: Lintian
+        run: lintian --fail-on error,warning --info --display-info edgemon_*.deb
+      - name: Install and check the running service
+        run: |
+          sudo apt-get install -y ./edgemon_*.deb
+          edgemon -V
+          man -w edgemon
+          sleep 3
+          systemctl is-active edgemon
+          systemctl show -p StatusText --value edgemon | grep "cpu="
+          sudo journalctl -u edgemon -o cat --no-pager | tail -5
+          systemd-analyze security edgemon.service --no-pager | tail -1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: edgemon-deb
+          path: edgemon_*.deb
+
+  yocto-check-layer:
+    name: Yocto layer check (scarthgap)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: meta-mugesh
+      - name: Install Yocto host packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y chrpath diffstat gawk lz4 python3-git python3-jinja2 \
+            python3-pexpect python3-subunit socat texinfo zstd
+          # Ubuntu 24.04 restricts the user namespaces BitBake uses
+          sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Clone poky
+        run: git clone --depth 1 -b scarthgap https://git.yoctoproject.org/poky
+      - name: yocto-check-layer
+        run: |
+          source poky/oe-init-build-env build
+          echo 'MACHINE = "qemuarm64"' >> conf/local.conf
+          echo 'INIT_MANAGER = "systemd"' >> conf/local.conf
+          yocto-check-layer --no-auto-dependency "$GITHUB_WORKSPACE/meta-mugesh"

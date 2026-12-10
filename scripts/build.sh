@@ -38,12 +38,24 @@ BB_NUMBER_THREADS = "$THREADS"
 PARALLEL_MAKE = "-j $JOBS"
 # delete each recipe's work dir once it is built: saves tens of GB
 INHERIT += "rm_work"
+# survive flaky networks: BitBake's default is "wget -t 2 -T 100"
+FETCHCMD_wget = "/usr/bin/env wget -t 5 -T 60 --waitretry=10 --retry-connrefused"
 
 # speed-up: reuse prebuilt artefacts from the Yocto Project sstate mirror
 BB_SIGNATURE_HANDLER = "OEEquivHash"
 BB_HASHSERVE = "auto"
-BB_HASHSERVE_UPSTREAM = "wss://hashserv.yoctoproject.org/ws"
 SSTATE_MIRRORS ?= "file://.* https://cdn.jsdelivr.net/yocto/sstate/all/PATH;downloadfilename=PATH"
+CONF
+
+# The upstream hash-equivalence server makes most mirror hits possible, but
+# BitBake needs python3-websockets to reach it.
+if python3 -c "import websockets" 2>/dev/null; then
+    echo 'BB_HASHSERVE_UPSTREAM = "wss://hashserv.yoctoproject.org/ws"' >> conf/auto.conf
+else
+    echo "note: install python3-websockets to use the Yocto hash-equivalence server (faster builds)" >&2
+fi
+
+cat >> conf/auto.conf <<CONF
 
 # runtime tests: boot in QEMU with user-mode networking (no root/tap needed)
 IMAGE_CLASSES += "testimage"
