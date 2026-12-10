@@ -31,6 +31,19 @@ class EdgemonGuiTest(OERuntimeTestCase):
 
     @OETestDepends(['edgemon_gui.EdgemonGuiTest.test_weston_running'])
     @OEHasPackage(['edgemon-gui'])
+    def test_desktop_config(self):
+        # the drop-in replaces ExecStart so Weston loads the edgemon desktop config
+        _, dropins = self.target.run('systemctl show -p DropInPaths --value weston')
+        self.assertIn('50-edgemon-desktop.conf', dropins, msg=dropins)
+        _, pid = self.target.run('systemctl show -p MainPID --value weston')
+        status, cmdline = self.target.run('tr "\\0" " " < /proc/%s/cmdline' % pid.strip())
+        self.assertIn('--config=/usr/share/edgemon/desktop/weston.ini', cmdline, msg=cmdline)
+        status, output = self.target.run('find /usr/share/fonts -iname "cantarell*"')
+        status = 0 if output.strip() else 1
+        self.assertEqual(status, 0, msg='Cantarell font not installed: %s' % output)
+
+    @OETestDepends(['edgemon_gui.EdgemonGuiTest.test_weston_running'])
+    @OEHasPackage(['edgemon-gui'])
     def test_gui_running(self):
         self.wait_active('edgemon-gui.service')
         # stays up: no crash loop a few seconds later

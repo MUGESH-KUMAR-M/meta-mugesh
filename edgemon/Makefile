@@ -10,7 +10,8 @@ CC        ?= cc
 CFLAGS    ?= -O2 -g
 PREFIX    ?= /usr
 BINDIR    ?= $(PREFIX)/bin
-MANDIR    ?= $(PREFIX)/share/man
+DATADIR   ?= $(PREFIX)/share
+MANDIR    ?= $(DATADIR)/man
 UNITDIR   ?= $(PREFIX)/lib/systemd/system
 TESTDIR   ?= $(PREFIX)/lib/edgemon/ptest
 INSTALL   ?= install
@@ -56,6 +57,14 @@ install-gui: edgemon-gui
 	$(INSTALL) -m 0755 edgemon-gui $(DESTDIR)$(BINDIR)/edgemon-gui
 	$(INSTALL) -m 0644 edgemon-gui.service $(DESTDIR)$(UNITDIR)/edgemon-gui.service
 
+# Weston desktop look: wallpaper, launcher icons, weston.ini, and a drop-in
+# that points weston.service at that weston.ini.
+install-desktop:
+	$(INSTALL) -d $(DESTDIR)$(DATADIR)/edgemon/desktop $(DESTDIR)$(UNITDIR)/weston.service.d
+	$(INSTALL) -m 0644 desktop/weston.ini desktop/wallpaper.png desktop/icon-edgemon.png \
+		desktop/icon-terminal.png $(DESTDIR)$(DATADIR)/edgemon/desktop/
+	$(INSTALL) -m 0644 desktop/50-edgemon-desktop.conf $(DESTDIR)$(UNITDIR)/weston.service.d/
+
 # Test suite for on-target runs (Yocto ptest).
 install-tests: tests/test_procstat
 	$(INSTALL) -d $(DESTDIR)$(TESTDIR)/tests
@@ -65,4 +74,4 @@ install-tests: tests/test_procstat
 clean:
 	rm -f edgemon edgemon-gui tests/test_procstat
 
-.PHONY: all gui check test install install-unit install-gui install-tests clean
+.PHONY: all gui check test install install-unit install-gui install-desktop install-tests clean

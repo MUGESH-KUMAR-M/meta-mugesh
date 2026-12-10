@@ -1,6 +1,8 @@
 SUMMARY = "edgemon-gui: desktop view of system health for Weston"
 DESCRIPTION = "GTK 3 app with live CPU and memory charts, stat tiles, a warning badge \
-and the edgemon.service state. Started on the Weston session by a sandboxed systemd unit."
+and the edgemon.service state, started on the Weston session by a sandboxed systemd unit. \
+Also ships the desktop look: wallpaper, launcher icons and a weston.ini that a \
+weston.service drop-in loads, so poky's weston-init stays unmodified."
 HOMEPAGE = "https://github.com/MUGESH-KUMAR-M/meta-mugesh"
 SECTION = "x11/apps"
 LICENSE = "MIT"
@@ -21,15 +23,17 @@ REQUIRED_DISTRO_FEATURES = "wayland systemd"
 SYSTEMD_SERVICE:${PN} = "edgemon-gui.service"
 SYSTEMD_AUTO_ENABLE = "enable"
 
-EXTRA_OEMAKE = "PREFIX=${prefix} UNITDIR=${systemd_system_unitdir}"
+EXTRA_OEMAKE = "PREFIX=${prefix} DATADIR=${datadir} UNITDIR=${systemd_system_unitdir}"
 
 do_compile() {
     oe_runmake edgemon-gui
 }
 
 do_install() {
-    oe_runmake install-gui DESTDIR=${D}
+    oe_runmake install-gui install-desktop DESTDIR=${D}
 }
 
-# The unit needs Weston and the edgemon service whose state it shows
-RDEPENDS:${PN} = "edgemon weston-init"
+FILES:${PN} += "${datadir}/edgemon/desktop ${systemd_system_unitdir}/weston.service.d"
+
+# Weston + the edgemon service whose state it shows; Cantarell is the UI font
+RDEPENDS:${PN} = "edgemon weston weston-init cantarell-fonts"
