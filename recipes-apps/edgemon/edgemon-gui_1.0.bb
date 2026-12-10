@@ -17,8 +17,9 @@ DEPENDS = "gtk+3"
 
 inherit pkgconfig systemd features_check
 
-# A Wayland client launched on the Weston session
-REQUIRED_DISTRO_FEATURES = "wayland systemd"
+# A Wayland client on the Weston session. poky's weston/weston-init need "pam"
+# (autologin); without these features the recipe is skipped, not broken.
+REQUIRED_DISTRO_FEATURES = "wayland systemd pam"
 
 SYSTEMD_SERVICE:${PN} = "edgemon-gui.service"
 SYSTEMD_AUTO_ENABLE = "enable"

@@ -59,6 +59,11 @@ else
     echo "note: install python3-websockets to use the Yocto hash-equivalence server (faster builds)" >&2
 fi
 
+# Weston (desktop image) needs PAM for its autologin session
+if [ "$IMAGE" = mugesh-image-gui ]; then
+    echo 'DISTRO_FEATURES:append = " pam"' >> conf/auto.conf
+fi
+
 cat >> conf/auto.conf <<CONF
 
 # runtime tests: boot in QEMU with user-mode networking (no root/tap needed)

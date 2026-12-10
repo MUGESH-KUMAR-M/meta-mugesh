@@ -5,6 +5,10 @@ LICENSE = "MIT"
 
 require recipes-graphics/images/core-image-weston.bb
 
+# Weston in poky needs "pam"; skip the image cleanly on distros without it
+inherit features_check
+REQUIRED_DISTRO_FEATURES = "wayland systemd pam"
+
 IMAGE_INSTALL:append = " \
     edgemon \
     edgemon-gui \
